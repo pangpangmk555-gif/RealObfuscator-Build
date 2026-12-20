@@ -1,4 +1,4 @@
-name: Create build-release.yml
+name: Build release
 
 on:
   workflow_dispatch:
@@ -7,7 +7,7 @@ on:
 
 jobs:
   build:
-    name: Linux x86_64 static (musl, works on any host)
+    name: Linux x86_64 (glibc 2.17)
     runs-on: ubuntu-latest
     steps:
       - name: Checkout
@@ -16,25 +16,25 @@ jobs:
       - name: Install Rust toolchain
         uses: dtolnay/rust-toolchain@stable
         with:
-          targets: x86_64-unknown-linux-musl
+          targets: x86_64-unknown-linux-gnu
 
-      - name: Install musl build tools
-        run: sudo apt-get update && sudo apt-get install -y musl-tools
+      - name: Install Zig
+        uses: mlugg/setup-zig@v1
 
-      - name: Cache Cargo
-        uses: Swatinem/rust-cache@v2
+      - name: Install cargo-zigbuild
+        run: cargo install --locked cargo-zigbuild
 
-      - name: Build release (static musl)
-        run: cargo build --release --locked --target x86_64-unknown-linux-musl
+      - name: Build release
+        run: cargo zigbuild --release --locked --target x86_64-unknown-linux-gnu.2.17
 
       - name: Verify binary
         run: |
-          file target/x86_64-unknown-linux-musl/release/realobfuscator
-          ldd target/x86_64-unknown-linux-musl/release/realobfuscator || true
+          file target/x86_64-unknown-linux-gnu/release/realobfuscator
+          objdump -T target/x86_64-unknown-linux-gnu/release/realobfuscator | grep -o 'GLIBC_[0-9.]*' | sort -uV | tail -1
 
       - name: Upload binary
         uses: actions/upload-artifact@v4
         with:
-          name: realobfuscator-linux-x86_64-musl
-          path: target/x86_64-unknown-linux-musl/release/realobfuscator
+          name: realobfuscator-linux-x86_64
+          path: target/x86_64-unknown-linux-gnu/release/realobfuscator
           if-no-files-found: error
